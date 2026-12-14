@@ -1,122 +1,149 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+import { useEffect, useState } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import './App.css';
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+import Header from './components/Header/Header';
+import FilmListPage from './pages/FilmListPage';
+import FilmPage from './pages/FilmPage/FilmPage';
+import NotFoundPage from './pages/NotFoundPage';
+import { API_URL, getFilms, getLieux, getPersonnages } from './GhibliApi';
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+// Minuscules et sans accents, pour que « meen » trouve « Saint-Méen ».
+function normaliser(texte) {
+    return texte.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
-export default App
+function App() {
+
+    const [favorites, setFavorites] = useState([]);
+    const [watchedMovies, setWatchedMovies] = useState([]);
+    const [films, setFilms] = useState([]);
+    const [lieux, setLieux] = useState([]);
+    const [selectedLieu, setSelectedLieu] = useState('');
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState(null);
+    const [recherche, setRecherche] = useState('');
+
+    const terme = normaliser(recherche.trim());
+    const filmsVisibles = films.filter((f) =>
+            normaliser(f.titre).includes(terme)
+        )
+        .filter((film) =>
+            selectedLieu === '' ||
+            lieux.find((l) => l.id === selectedLieu)
+                ?.films.includes(film.url)
+        );
+
+    useEffect(() => {
+        document.title = `Ghibli - ${favorites.length} favoris`;
+    }, [favorites]);
+
+    useEffect(() => {
+        let ignore = false;
+        async function loadData() {
+            
+            try {
+                setIsLoading(true);
+                setError(null);
+
+                const responseFilms = await fetch(`${API_URL}/films`);
+                if (!responseFilms.ok) {
+                    throw new Error(`Erreur serveur films : ${responseFilms.status}`);
+                }
+                const dataFilms = await responseFilms.json();
+
+  
+                const responseLieux = await fetch(`${API_URL}/locations`);
+                if (!responseLieux.ok) {
+                    throw new Error(`Erreur serveur lieux : ${responseLieux.status}`);
+                }
+                const dataLieux = await responseLieux.json();
+
+                if (!ignore) {
+                    setFilms(dataFilms.map(getFilms));
+                    setLieux(dataLieux.map(getLieux));
+                }
+            } catch (err) {
+                if (!ignore) setError(err.message);
+
+            } finally {
+                if (!ignore) setIsLoading(false);
+            }
+
+
+        }
+        loadData();
+        return () => {ignore = true;};
+    }, []);
+
+    let favoriteFilms = 0;
+    favorites.forEach(c => {
+        favoriteFilms += c.film;
+    });
+
+    function toggleFavorite(film) {
+        setFavorites((prev) =>
+            prev.some((f) => f.id === film.id)
+                ? prev.filter((f) => f.id !== film.id)
+                : [...prev, film]
+        );
+    }
+
+    function handleLieuChange(id) {
+        setSelectedLieu(id);
+        setRecherche('');
+    }
+
+    function addMovie(movie) {
+        setWatchedMovies((prev) => [...prev, movie]);
+    }
+
+    function removeMovie(id) {
+        setWatchedMovies((prev) => prev.filter((movie) => movie.id !== id)
+        );
+    }
+
+    return (
+        <>
+            <Header titre="Studio Ghibli"
+                sousTitre={`${films.length} films à découvrir`}
+                countFavorites={favorites.length}
+            />
+
+            <Routes>
+                <Route path="/" element={<Navigate to="/films" replace />} />
+                <Route path="/films">
+                    <Route index element={
+                        <FilmListPage
+                            selectedLieu={selectedLieu}
+                            onLieuChange={handleLieuChange}
+                            recherche={recherche}
+                            onRechercheChange={setRecherche}
+                            films={films}
+                            filmsVisibles={filmsVisibles}
+                            lieux={lieux}
+                            isLoading={isLoading}
+                            error={error}
+                            favorites={favorites}
+                            onToggleFavorite={toggleFavorite}
+                            watchedMovies={watchedMovies}
+                            onAddMovie={addMovie}
+                            onRemoveMovie={removeMovie}
+                        />
+                    } />
+                    <Route path=":id" element={
+                        <FilmPage
+                            favorites={favorites}
+                            onToggleFavorite={toggleFavorite}
+                            watchedMovies={watchedMovies}
+                        />
+                    } />
+                </Route>
+                <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+        </>
+    );
+}
+
+export default App;
