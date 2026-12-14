@@ -7,7 +7,8 @@ import Header from './components/Header/Header';
 import FilmListPage from './pages/FilmListPage';
 import FilmPage from './pages/FilmPage/FilmPage';
 import NotFoundPage from './pages/NotFoundPage';
-import { API_URL, getFilms, getLieux, getPersonnages } from './GhibliApi';
+import CarnetPage from './pages/CarnetPage/CarnetPage';
+import { API_URL, getFilms, getLieux } from './GhibliApi';
 
 // Minuscules et sans accents, pour que « meen » trouve « Saint-Méen ».
 function normaliser(texte) {
@@ -140,6 +141,14 @@ function App() {
                         />
                     } />
                 </Route>
+                <Route path="/carnet" element={
+                    <CarnetPage
+                        films={films}
+                        watchedMovies={watchedMovies}
+                        onAddMovie={addMovie}
+                        onRemoveMovie={removeMovie}
+                    />
+                } />
                 <Route path="*" element={<NotFoundPage />} />
             </Routes>
         </>
