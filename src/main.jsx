@@ -8,7 +8,7 @@ import './index.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter basename="/Atlas_Ghibli">
+    <BrowserRouter basename="/Atlas_Ghibli/">
       <App />
     </BrowserRouter>
   </StrictMode>
